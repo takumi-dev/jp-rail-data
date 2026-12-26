@@ -1,0 +1,1 @@
+Run `npm test` with Node 22 or 24. Regenerate with `python3 tool/rail.py /path/to/N02-25_GML.zip`. Review the source, NOTICE, digest, row counts and downstream tests together. Bump the version for any snapshot change.
