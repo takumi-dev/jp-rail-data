@@ -17,7 +17,7 @@
 ### インストール
 
 ```sh
-npm install @takumi_dev/jp-rail-data
+npm install jp-rail-data
 ```
 
 ### 使用例　山手線の区間を取り出す
@@ -25,7 +25,7 @@ npm install @takumi_dev/jp-rail-data
 同じ路線名を使う事業者が複数あるため、事業者名と路線名の両方で絞り込みます。
 
 ```ts
-import { railSections } from '@takumi_dev/jp-rail-data'
+import { railSections } from 'jp-rail-data'
 
 const sections = railSections()
 console.log(sections.length) // => 21933

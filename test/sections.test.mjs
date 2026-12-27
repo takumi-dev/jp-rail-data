@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { railSections, packed } from '@takumi_dev/jp-rail-data';
+import { railSections, packed } from 'jp-rail-data';
 
 // 生成処理と同じ単位で再圧縮し、各区間が独立して復元されることを確認する。
 function encode(coordinates) {

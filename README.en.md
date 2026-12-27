@@ -15,7 +15,7 @@ Use `stations()` from [jp-station-data](https://github.com/takumi-dev/jp-station
 ### Installation
 
 ```sh
-npm install @takumi_dev/jp-rail-data
+npm install jp-rail-data
 ```
 
 ### Example · Get sections of the Yamanote Line
@@ -23,7 +23,7 @@ npm install @takumi_dev/jp-rail-data
 Different operators can use the same line name. Filter by both operator and line to select the JR East sections.
 
 ```ts
-import { railSections } from '@takumi_dev/jp-rail-data'
+import { railSections } from 'jp-rail-data'
 
 const sections = railSections()
 console.log(sections.length) // => 21933
