@@ -36,4 +36,4 @@ for f in features:
     paths.append([keys[pair], encode(geo['coordinates'])])
 print(len(lines), len(paths))
 payload = json.dumps([lines, paths], ensure_ascii=False, separators=(',', ':'))
-Path('index.js').write_text('export const packed = ' + json.dumps(payload,ensure_ascii=False) + ';\n',encoding='utf8')
+Path('snapshot.js').write_text('export const packed = ' + json.dumps(payload,ensure_ascii=False) + ';\n',encoding='utf8')

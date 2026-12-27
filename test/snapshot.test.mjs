@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { packed } from '../index.js';
+import { packed } from '../snapshot.js';
 
 test('the reviewed snapshot has a reproducible digest', () => {
-  const bytes = readFileSync(new URL('../index.js', import.meta.url));
+  const bytes = readFileSync(new URL('../snapshot.js', import.meta.url));
   assert.equal(createHash('sha256').update(bytes).digest('hex'), '8311539148e3b4d747dff4feb6ad23eae49daaebb966745270bf91d6a5557b5a');
 });
 test('all section references and coordinate pairs are complete', () => {

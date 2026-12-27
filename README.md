@@ -1,15 +1,159 @@
-# @takumi_dev/jp-rail-data
+# jp-rail-data
 
-Offline Japanese railway geometry encoded as delta polylines. MLIT N02-25, as of 2025-12-31. [Japanese](README.ja.md)
+全国の鉄道路線の事業者名、路線名、線路の区間ごとの座標列を収録した路線データです。国土交通省の鉄道データ（N02-25、2025年12月31日基準）をもとに作成し、オフラインで利用できます。
 
-## Example · Count the records
+[English](README.en.md)
 
-```ts
-import { packed } from '@takumi_dev/jp-rail-data'
-const snapshot = JSON.parse(packed)
-console.log(snapshot[1].length) // => 21933
+駅の位置や乗り入れ路線は [jp-station-data](https://github.com/takumi-dev/jp-station-data#使い方) の `stations()` で取得できます。
+
+## こんな使い方ができます
+
+- **沿線マップを作る**　事業者名と路線名で区間を絞り、線路の座標列を地図に重ねられます。
+- **路線一覧を作る**　事業者と路線名の組を重複なく集めると、地図で表示路線を切り替えるメニューに使えます。
+- **地域ごとにデータを用意する**　地図アプリで使う区間だけを取り出し、オフライン表示用に保存できます。
+
+## 使い方
+
+### インストール
+
+```sh
+npm install @takumi_dev/jp-rail-data
 ```
 
-The two arrays contain operator/line pairs and [line index, polyline] records. Decode signed longitude then latitude deltas in units of 0.00001 degrees. Coordinates reset at each section.
+### 使用例　山手線の区間を取り出す
 
-One immutable JSON string is shared by ESM consumers of this version. Parse only if needed. The code is MIT licensed. Keep the separate [data attribution](NOTICE.md) with any derivative.
+同じ路線名を使う事業者が複数あるため、事業者名と路線名の両方で絞り込みます。
+
+```ts
+import { railSections } from '@takumi_dev/jp-rail-data'
+
+const sections = railSections()
+console.log(sections.length) // => 21933
+const yamanote = sections.filter(s => s.operator === '東日本旅客鉄道' && s.line === '山手線')
+console.log(yamanote[0])
+```
+
+初回の呼び出しで全件を展開し、以降は同じモジュールを使うライブラリ間で配列を共有します。配列とその中のオブジェクトは読み取り専用として扱ってください。コードはMITです。データの加工・配布では[出典と利用条件](NOTICE.md)を引き継いでください。
+
+## データ構造
+
+`railSections()` の戻り値は `readonly RailSection[]` です。**1件が線路の1区間**を表します。1路線は複数の区間に分かれているため、上の例の `yamanote[0]` で取得できるのはそのうちの1区間です。
+
+| プロパティ | 型 | 内容 |
+| --- | --- | --- |
+| `operator` | `string` | 鉄道事業者名 |
+| `line` | `string` | 路線名 |
+| `coordinates` | `readonly Position[]` | 区間の線形を描く順に並んだ2点以上の座標 |
+
+`Position` は `readonly [longitude: number, latitude: number]` です。単位は度で、GeoJSONと同じ **経度、緯度** の順です。座標は復元済みなので、そのままGeoJSONの `LineString` に使えます。
+
+### 戻り値の例（山手線の1区間）
+
+```json
+{
+  "operator": "東日本旅客鉄道",
+  "line": "山手線",
+  "coordinates": [
+    [139.74144, 35.73419],
+    [139.74435, 35.73534],
+    [139.74531, 35.73572],
+    [139.74648, 35.73618],
+    [139.74677, 35.73622],
+    [139.74697, 35.73634]
+  ]
+}
+```
+
+## 線路データを自分で再生成する
+
+配布版と同じ `snapshot.js` を国土交通省の原本から作り直す手順です。ライブラリを使うだけなら再生成は不要です。
+
+### 1. 作業環境を用意する
+
+このリポジトリのソース一式を取得し、`tool/rail.py` と `package.json` があるリポジトリ直下で作業します。npmの配布物には生成スクリプトとテストが含まれません。
+
+- 生成にはPython 3.10以上、検証にはNode.js 22または24とnpmを使います。追加のパッケージは不要です。
+- 生成すると `snapshot.js` が上書きされます。手元に残したい変更があれば先に退避してください。
+
+### 2. 全国の鉄道データを入手する
+
+[国土交通省の鉄道データ配布ページ](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2025.html)で利用条件を確認し、ダウンロード表から「全国」「世界測地系」「2025年（令和7年）」の **N02-25_GML.zip** を選びます。ZIPは解凍せずに保存してください。
+
+以下はmacOSやLinuxでダウンロード先が `~/Downloads` の場合の例です。別の場所に保存した場合は、引用符の中を実際のファイルパスに変更してください。
+
+### 3. ZIPを指定して生成する
+
+```sh
+python3 tool/rail.py "$HOME/Downloads/N02-25_GML.zip"
+```
+
+成功すると `596 21933` と表示されます。最初の数は事業者と路線の組数、次の数は線路の区間数です。
+
+スクリプトはZIP全体のSHA-256を[確認済みの値](NOTICE.md)と照合し、内部の `N02-25_GML/UTF-8/N02-25_RailroadSection.geojson` を読み込みます。事業者名が「三国芦原線」、路線名が「えちぜん鉄道」の区間だけ、両者を自動で入れ替えます。2025年版では三国芦原線の44区間のうち1区間が対象です。
+
+各区間の座標を0.00001度単位に丸めます。区間の先頭を原点からの差分、以降を直前の点からの差分として圧縮し、路線一覧とともに `snapshot.js` の `packed` に書き込みます。
+
+### 4. 配布版と一致するか確かめる
+
+```sh
+npm test
+```
+
+データ検証の2件のテストが通れば、生成ファイルのSHA-256が確認済みの値と一致し、596組・21,933区間・404,646点の件数と各区間の路線参照、座標の組を確認できています。
+
+- `Unrecognized archive` が出た場合は、年度、ダウンロードの完了、解凍後に再圧縮していないかを確認します。ファイル名が同じでも内容が異なると生成は止まります。
+
+## 新しい年度の鉄道データに更新する
+
+年度が替わっても収録データは自動では切り替わりません。国土交通省が新しい版を公開したら、旧版のZIPと `snapshot.js` を残し、別の作業用コピーで次の手順を進めます。
+
+### 1. 新旧の原本を比較する
+
+配布ページで対象年度、データの基準日、利用条件を確認します。下のパスを新しいZIPの保存先に置き換え、同じターミナルで実行してください。
+
+```sh
+archive="/path/to/新しい年度のZIPファイル.zip"
+shasum -a 256 "$archive"
+python3 -m zipfile -l "$archive" | grep RailroadSection
+```
+
+ZIPのSHA-256と、UTF-8版の鉄道区間GeoJSONのパスを控えます。新しい版の仕様と実データで、事業者名（現行 `N02_004`）、路線名（現行 `N02_003`）、線形（`LineString`）、座標順（経度・緯度）を確認します。三国芦原線の事業者名と路線名が原本で修正済みなら、自動補正の条件に一致しないため、そのまま取り込まれます。補正を手動で無効にする必要はありません。
+
+### 2. 生成処理を更新して差分を確認する
+
+`tool/rail.py` の年度表記、ZIPのSHA-256、`z.read(...)` のパスを更新し、仕様に変更があれば属性の読み取りや補正も修正します。ZIPの照合処理は残してください。
+
+```sh
+python3 tool/rail.py "$archive"
+shasum -a 256 snapshot.js
+```
+
+生成時に表示される組数・区間数を旧版と比較します。路線番号は原本の出現順で決まるため、番号が同じでも別の路線を指すことがあります。事業者名と路線名を組にして、開業・廃止・改称や区間の増減を照合し、変更された区間の位置を地図で確認します。
+
+### 3. テストと日英READMEを更新する
+
+先に `NOTICE.md` の年度、配布URL、`MLIT N02-YY, as of YYYY-MM-DD.` の行、原本ZIP名とSHA-256、利用条件、加工内容を新しい原資料に合わせます。リポジトリ直下で次のコマンドを実行すると、ファイルを変更せずに年度、基準日、生成済みの `snapshot.js` のSHA-256、件数、更新対象を確認できます。
+
+```sh
+npm run data:update -- --dry-run
+```
+
+事業者と路線の組数、区間数、座標点数を原本と照合します。座標点数は各区間の `coordinates` の要素数の合計です。確認後に以下を実行すると、`test/snapshot.test.mjs` のSHA-256と件数、日英READMEの年度・基準日・件数（使用例のコメントを含む）が更新されます。原資料の取得、再生成、出典とバージョンの変更は別作業です。
+
+```sh
+npm run data:update
+npm test
+git diff -- test/snapshot.test.mjs README.md README.en.md NOTICE.md
+```
+
+使用例をもう一度実行し、掲載したJSONと異なる場合は戻り値の例も更新してください。
+
+### 4. 利用側を確認する
+
+配布ページのURLやファイル構成が変わった場合はリンクと手順を直します。このパッケージのバージョンを上げたら、次の各リポジトリで依存バージョンとロックファイルを更新し、`npm test` と `npm run demo` を実行します。
+
+- [jp-rail-map](https://github.com/takumi-dev/jp-rail-map)　変更区間が地図の正しい位置に描かれるか
+- [jp-rail-proximity](https://github.com/takumi-dev/jp-rail-proximity)　変更区間の周辺で最寄りの路線と距離が妥当か
+- [jp-rail-matcher](https://github.com/takumi-dev/jp-rail-matcher)　移動記録から想定した路線を判定できるか
+
+駅データと併用するときは両方の基準日も照合してください。
